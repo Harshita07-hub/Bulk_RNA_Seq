@@ -1,433 +1,168 @@
-# Bulk RNA-Seq Analysis: Hypoxia Response in Prostate Cancer Cells
+# Transcriptional Response to Hypoxia in Prostate Cancer Cells (Bulk RNA-seq, GSE106305)
 
-This repository presents a reproducible bulk RNA-seq analysis workflow to investigate transcriptional responses to hypoxia in prostate cancer cell lines.
+A bulk RNA-seq analysis of how two prostate cancer cell lines, LNCaP and PC3, respond to low oxygen. The project covers data download, quality control, differential expression with DESeq2 and pathway analysis.
 
----
+## Highlights
 
-## 📌 Study Background
+- **Strong hypoxia response:** 911 genes were differentially expressed (adjusted p < 0.05 and |log2 fold change| > 1).
+- **Expected biology recovered:** Hallmark Hypoxia and Glycolysis were the two most enriched pathways.
+- **Cell line is the main source of variation:** it accounts for 99% of the variance on PC1, so it is included in the statistical model.
 
-The dataset used in this project comes from the study:
+## Background
 
-**Guo et al., Nature Communications (2019)**
+Solid tumors often contain regions with low oxygen (hypoxia). Cells adapt mainly through hypoxia-inducible factors such as HIF1α, which activate genes for glycolysis, blood vessel formation and survival. In prostate cancer, hypoxia is linked to aggressive disease.
 
-The raw sequencing data were obtained from the **NCBI Gene Expression Omnibus (GEO)**
-under the accession number:
+LNCaP and PC3 represent different disease states. LNCaP cells express the androgen receptor (AR), while PC3 cells are AR-negative. Comparing them helps to separate the general hypoxia response from effects specific to one cell line.
 
-**GSE106305**  
-https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE106305
+## Dataset and study design
 
-This study investigates how prostate cancer cells respond at the transcriptional
-level when exposed to **hypoxic (low oxygen) conditions**.
+The data come from Guo et al. (2019), who studied the transcription factor ONECUT2 in neuroendocrine prostate cancer. This project uses only their control samples, so that differences reflect oxygen level and not changes in ONECUT2.
 
----
+| Cell line | Control type | Normoxia | Hypoxia |
+|---|---|---|---|
+| LNCaP | Empty vector | 2 replicates | 2 replicates |
+| PC3 | siCtrl | 2 replicates | 2 replicates |
 
-## 🎯 Biological Objective
+**Source:** GEO accession [GSE106305](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE106305). The eight samples correspond to 20 SRA runs.
 
-The main goal of this analysis is to identify **genes that are differentially
-expressed under hypoxia** compared to normoxia in prostate cancer cell lines.
+## Methods
 
-Two cell lines are analyzed:
+### 1. Data download and validation
 
-- **LNCaP**
-- **PC3**
+**Download** (`01_download_sra_to_fastq.py`)<br>
+The 20 runs were downloaded with `prefetch` and converted to FASTQ with `fastq-dump`.
 
-Only **control samples** were selected to ensure that observed changes are due to oxygen conditions and not genetic perturbations.
+**Validation** (`02_generate_srr_metadata.sh`, `03_fastq_sanity_checks.sh`)<br>
+Run metadata were inspected with `vdb-dump`. FASTQ structure, read length (76 bp) and read counts were checked on selected runs.
 
----
+### 2. Quality control and trimming
 
-## 🧪 Sample Selection Strategy
+**Raw read quality** (`04_run_fastqc_multiqc.sh`)<br>
+Read quality was assessed with FastQC and summarized with MultiQC.
 
-The following experimental conditions were included:
+**Merging runs** (`05_concatenate_fastq.sh`)<br>
+Each LNCaP sample was sequenced across four runs. These are technical replicates, so they were merged into one file per biological sample. Treating them as separate samples would overstate the number of replicates.
 
-- **LNCaP – Empty Vector**
-  - Normoxia (2 replicates)
-  - Hypoxia (2 replicates)
+**Trimming** (`06_trim_reads.sh`, `07_fastqc_trimmed.sh`)<br>
+Trimmomatic 0.40 removed bases with a quality score below 10 from the 3' end of reads. FastQC was then repeated.
 
-- **PC3 – siCtrl**
-  - Normoxia (2 replicates)
-  - Hypoxia (2 replicates)
+### 3. Alignment and gene counts
 
-Raw sequencing data were downloaded from the Sequence Read Archive (SRA) using
-individual **SRR run identifiers**, ensuring full control over data handling.
+The GRCh38 HISAT2 index was downloaded with `08_download_hisat2_grch38.sh`. The alignment and counting commands are not included in this repository. The output of this step is the count table `raw_counts.csv`, which is the input for the next step.
 
----
+### 4. Differential expression
 
-## 🗂️ Project Directory Structure
+(`09_deseq2_analysis.R`)
 
-The repository contains all scripts, intermediate analyses, and figures needed for reproducible Bulk RNA-Seq analysis.
+| Setting | Choice | Reason |
+|---|---|---|
+| Combined model | `~ CellLine + Condition` | Estimates the hypoxia effect while adjusting for the large difference between cell lines |
+| Separate models | `~ Condition` in each cell line | Shows responses specific to LNCaP or PC3 |
+| Low-count filter | Total count above 10 | Removes genes with too little information |
+| Significance | Adjusted p < 0.05 and \|log2 fold change\| > 1 | Requires statistical support and at least a two-fold change |
 
-fastq/ – Raw and processed FASTQ files
+Variance-stabilized counts were used for the PCA and heatmap, because raw counts are dominated by highly expressed genes.
 
-fastqc_results/ – FastQC reports
+### 5. Pathway analysis
 
-multiqc_report/ – MultiQC summary
+Gene set enrichment analysis (GSEA) was performed with clusterProfiler and the MSigDB Hallmark gene sets, with genes ranked by log2 fold change. GSEA uses the full ranked list, so it can detect coordinated changes in a pathway even when individual genes change only slightly.
 
-scripts/ – Pipeline scripts
+## Results
 
-figs/ – Figures and screenshots
+### Sample-level variation
 
-analysis/ – Intermediate files
+![PCA of all samples](figs/pca_plot.png)
 
-alignedreads/ – Alignment outputs (future)
+PC1 (99% of the variance) separates LNCaP from PC3. PC2 (1%) separates hypoxia from normoxia in both cell lines, and replicates group closely together.
 
-quants/ – Gene quantification results (future)
+### Differential expression
 
-results/ – Final analysis outputs
+<img width="800" alt="Volcano plot, hypoxia vs normoxia" src="https://github.com/user-attachments/assets/4183494c-4075-49c3-90b9-6cc0a8f162fe" />
 
+The combined model identified 911 differentially expressed genes. The 50 most significant include many known hypoxia-responsive genes:
 
+| Function | Genes |
+|---|---|
+| Glycolysis and glucose uptake | *PFKFB3, PFKFB4, PDK1, LDHA, PGK1, HK1, HK2, SLC2A1* |
+| pH balance and matrix remodeling | *CA9, P4HA1, LOX* |
+| Mitophagy and stress response | *BNIP3, BNIP3L, NDRG1* |
+| Transcriptional and epigenetic regulation | *BHLHE40, CITED2, KDM3A* |
 
+<img width="800" alt="MA plot, hypoxia vs normoxia" src="https://github.com/user-attachments/assets/ebe8a7a2-c0df-439a-8c5b-d77ff144069d" />
 
-Large raw data files (SRA / FASTQ) are **not uploaded to GitHub** to keep the
-repository lightweight and reproducible.
+In the MA plot, most genes lie close to zero across the expression range, as expected after normalization.
 
----
+### Pathway enrichment
 
-## Pipeline 
+A positive normalized enrichment score (NES) means higher expression in hypoxia. Values are read from the plots below and are approximate.
 
-SRA → FASTQ → QC → Trimming → Alignment → Quantification → DESeq2 → GSEA
+| Hallmark pathway | Combined NES | PC3 NES |
+|---|---|---|
+| Hypoxia | 2.8 | 2.8 |
+| Glycolysis | 2.3 | 2.3 |
+| mTORC1 signaling | 1.7 | 1.8 |
+| Epithelial-mesenchymal transition | 1.8 | 1.7 |
+| TNFα signaling via NF-κB | 1.5 | 1.5 |
+| MYC targets V2 | -1.8 | -2.1 |
+| Interferon alpha response | -2.3 | -1.7 |
+| Interferon gamma response | -2.0 | -1.5 |
 
-## 🔍 SRA Metadata Validation
+**Combined analysis** (the plot title says LNCaP, but the ranking came from the combined model):
 
-Before converting SRA files to FASTQ format, metadata for selected runs was
-validated using `vdb-dump`.
+![GSEA results, combined model](figs/gsea_nes_combined.png)
 
-This step ensured:
-- Correct sequencing platform
-- File integrity
-- Compatibility with FASTQ conversion
+**PC3 only:**
 
-Metadata outputs are stored in the `analysis/` directory, while the commands used
-to generate them are preserved as scripts in the `scripts/` directory.
+![GSEA results, PC3](figs/gsea_nes_PC3.png)
 
----
+- **Metabolism:** enrichment of Hypoxia and Glycolysis agrees with the increase in genes such as *PDK1*, *LDHA* and *PGK1*. This is consistent with a shift from oxidative metabolism to glycolysis.
+- **Growth and immune signaling:** MYC targets and interferon responses were lower in hypoxia.
+- **Androgen response:** this pathway was positively enriched in the combined analysis (NES about 1.7). Because PC3 cells are AR-negative, this needs to be examined in LNCaP alone.
 
-## 🚀 Analysis Workflow Overview
+## Limitations
 
-1. Download SRA files from NCBI
-2. Validate SRA metadata
-3. Convert SRA → FASTQ
-4. Perform quality control (FastQC)
-5. Downstream processing and analysis 
+- **Two replicates per group:** this limits power and makes variance estimates less certain.
+- **Expression only:** RNA levels do not directly show protein levels or pathway activity.
+- **Cell lines:** results from two cell lines may not represent patient tumors.
+- **Different controls:** LNCaP and PC3 used different control treatments, so differences between cell lines are not purely biological.
 
-Each step is documented and reproducible.
+## Status and next steps
 
----
+The current figures were made with an earlier version of the analysis script. The updated `09_deseq2_analysis.R` adds a separate LNCaP model and corrects the gene labels in the heatmap. The next steps are to:
 
-## FASTQ Processing and Validation
+- rerun the updated script on the count table and add the heatmap, LNCaP results and result tables
+- add the alignment and counting commands
+- test directly whether the hypoxia response differs between cell lines, using an interaction term
 
-Before downstream RNA-seq analysis, FASTQ files were validated to ensure correct structure and sufficient sequencing depth.
+## Running the analysis
 
-FASTQ files were inspected to confirm:
+1. Run all commands from the project root. Scripts `01`, `02` and `05` expect the project at `~/Bulk_RNA_Seq`.
+2. Run the scripts in numerical order. Script `06` expects Trimmomatic in `~/Downloads/Trimmomatic-0.40/`.
+3. Place `raw_counts.csv` in the project root. It needs an `ensembl_id` column and one column per sample, such as `LNCAP_Hypoxia_S1`.
+4. Run the main analysis:
 
-- Proper 4-line FASTQ format
-- Presence of base quality scores
-- Expected read length (~76 bp)
+   ```bash
+   Rscript scripts/09_deseq2_analysis.R
+   ```
 
-Sequencing depth was estimated by counting total lines in each FASTQ file and dividing by four (each read occupies four lines). All samples showed sufficient read depth for bulk RNA-seq differential expression analysis.
+| Purpose | Tools |
+|---|---|
+| Data download | SRA Toolkit |
+| Quality control and trimming | FastQC, MultiQC, Trimmomatic 0.40 |
+| Differential expression | DESeq2 |
+| Pathway analysis | clusterProfiler, msigdbr, org.Hs.eg.db |
+| Visualization | ggplot2, ggrepel, pheatmap |
 
-Because each biological sample was sequenced across multiple SRA runs (technical replicates), FASTQ files belonging to the same sample were concatenated prior to trimming. This produced one FASTQ file per biological sample, simplifying downstream processing while preserving total sequencing depth.
+## Repository structure
 
-### Read Trimming
+```text
+├── analysis/   SRA run metadata
+├── figs/       Figures
+└── scripts/    Analysis scripts in run order
+```
 
-Quality trimming was performed using **Trimmomatic (v0.40)** to remove low-quality bases and improve overall read quality before downstream analysis.
+Raw sequencing files and the count table are not included in this repository.
 
-All concatenated FASTQ files were trimmed in a uniform and reproducible manner using shell scripts.
+## Reference
 
-### Quality Assessment of Trimmed Reads
-Post-trimming quality assessment was carried out using **FastQC** to evaluate improvements in read quality.
-
-FastQC was executed in batch mode, and results were organized into a dedicated output directory (`fastqc_trimmed_results/`).
-
-
-## 📊 Quality Control and Visualization
-
-The following plots were generated to assess the data and visualize results. All figures are saved in the `figs/` directory.
-
-### PCA Plot
-Principal Component Analysis shows clear separation by cell line (PC1, 99% variance) and a distinct effect of hypoxia (PC2, 1% variance). 
-<img width="1304" height="692" alt="Image" src="https://github.com/user-attachments/assets/684717f1-5856-4775-a903-22a1824e4413" />
-
-**Interpretation:**
-
-PC1 separates the two prostate cancer cell lines (LNCaP and PC3), indicating strong cell-type-specific expression differences.
-
-PC2 separates hypoxia from normoxia samples, demonstrating that oxygen availability drives a measurable transcriptional response.
-
----
-
-### Volcano Plot Analysis
-Highly significant genes are highlighted; red points indicate upregulation under hypoxia, blue points downregulation.
-
-<img width="1255" height="692" alt="Image" src="https://github.com/user-attachments/assets/4183494c-4075-49c3-90b9-6cc0a8f162fe" />
-
-## 📊 Volcano Plot Interpretation 
-
-### Key Observations
-
-**1. Strong transcriptional response**
-
-A large number of genes exceed the significance threshold (*padj < 0.05*), indicating a robust transcriptional response to hypoxia.
-
-**2. Predominant gene activation**
-
-More genes are **upregulated** than downregulated, suggesting that hypoxia primarily induces gene expression programs. This is consistent with the role of HIF1α as a transcriptional activator.
-
-**3. Classic hypoxia markers**
-
-Several well-known hypoxia-responsive genes are strongly upregulated:
-
-- **PFKFB4, PDK1, PGK1, LDHA** – glycolysis and metabolic reprogramming  
-- **CA9, BNIP3, P4HA1** – canonical HIF1α target genes  
-
-These genes confirm activation of the hypoxia signaling pathway.
-
-### Biological Interpretation
-
-The transcriptional changes indicate:
-
-- **Metabolic reprogramming** toward glycolysis (Warburg effect)  
-- **Activation of canonical HIF1α pathways**  
-- **Cellular adaptation to hypoxic stress**
-
-### Conclusion
-
-Overall, the volcano plot demonstrates a coordinated transcriptional response to hypoxia involving glycolytic activation, HIF1α signaling, and stress-adaptation pathways.
-
----
-
-### MA Plot Analysis
-The MA plot shows the relationship between gene expression abundance and log fold change.
-
-
-
-<img width="1123" height="680" alt="Image" src="https://github.com/user-attachments/assets/ebe8a7a2-c0df-439a-8c5b-d77ff144069d" />
-
-## 📈 MA Plot Interpretation
-
-The MA plot visualizes the relationship between average gene expression and log₂ fold change between hypoxic and normoxic conditions.
-
-### Key Observations
-
-- Most genes cluster around the zero line, indicating effective normalization using DESeq2.
-- Significantly differentially expressed genes are distributed across a wide range of expression levels.
-- Greater variability is observed among low-expression genes, which is typical due to higher statistical noise.
-
-### Interpretation
-
-The MA plot illustrates the overall distribution of differential expression across the transcriptome rather than highlighting individual genes. The symmetric distribution around zero and absence of strong expression-dependent bias indicate that the dataset is well normalized.
-
-### Conclusion
-
-Overall, the MA plot supports the reliability of the dataset and confirms that downstream differential expression results are not driven by technical artifacts.
-
-
----
-
-### Heatmap of Top 50 DE Genes
-
-Unsupervised clustering of the 50 most significant differentially expressed genes.
-The heatmap shows clear clustering of samples by oxygen condition.
-Hypoxia samples cluster together and display strong upregulation of multiple hypoxia-responsive genes, including **CA9, BNIP3, PDK1, LDHA, and PGK1**, which are well-known HIF1α targets.
-
-
-<img width="1019" height="689" alt="Image" src="https://github.com/user-attachments/assets/83d717ca-70b2-4937-af0e-ed6f81a94ed0" />
-
-## 🧬 Functional Categorization of Differentially Expressed Genes
-
-To better understand the biological response to hypoxia, key differentially expressed genes were grouped based on their known functions.
-
-**1. Glycolysis & Metabolic Reprogramming**
-Genes such as **PFKFB4, PDK1, LDHA, PGK1, HK2, and SLC2A1** indicate a shift toward glycolysis for energy production.
-*Interpretation:* Cells switch to aerobic glycolysis (Warburg effect) to maintain ATP production under low oxygen.
-
-**2. Canonical Hypoxia (HIF1α) Targets**
-Genes including **CA9, BNIP3, P4HA1, ERO1A, CITED2, and NDRG1** confirm activation of the hypoxia signaling pathway.
-*Interpretation:* These genes regulate pH balance, mitochondrial turnover, extracellular matrix remodeling, and transcriptional feedback during hypoxia.
-
-**3. Angiogenesis & Microenvironment Remodeling**
-Genes such as **APLN and LOX** are associated with vascular remodeling and extracellular matrix changes.
-*Interpretation:* Cells may promote angiogenesis and tissue remodeling to improve oxygen availability.
-
-**4. Stress Adaptation & Survival**
-Genes including **BNIP3, BNIP3L, NDRG1, and RORA** are involved in autophagy and stress-response pathways.
-*Interpretation:* These mechanisms help maintain cellular homeostasis during oxygen deprivation.
-
-**5. Transcriptional & Epigenetic Regulation**
-Regulatory genes such as **BHLHE40, KDM3A, CITED2, and ZNF395** coordinate broader transcriptional responses to hypoxia.
-
-### Overall Interpretation
-
-Together, these gene groups reveal a coordinated hypoxia response characterized by:
-
-* **Metabolic reprogramming** toward glycolysis
-* **Activation of canonical HIF1α pathways**
-* **Microenvironment remodeling and angiogenesis**
-* **Cellular stress adaptation**
-
-These findings reflect a comprehensive transcriptional program enabling prostate cancer cells to adapt to low-oxygen conditions.
-
-
-
-## 🧬 Gene Set Enrichment Analysis (GSEA)
-
-Gene Set Enrichment Analysis (GSEA) was performed using Hallmark gene sets to identify biological pathways altered by hypoxia.
-
-### Top Enriched Pathways
-
-| Hallmark Pathway | NES | p.adjust |
-|------------------|-----|----------|
-| HALLMARK_HYPOXIA | 2.83 | 0.0012 |
-| HALLMARK_GLYCOLYSIS | 2.51 | 0.0015 |
-| HALLMARK_MTORC1_SIGNALING | 2.20 | 0.0021 |
-| HALLMARK_EPITHELIAL_MESENCHYMAL_TRANSITION | 1.95 | 0.0034 |
-
-#### Dotplot
-<img width="1304" height="692" alt="Image" src="https://github.com/user-attachments/assets/d98fdc96-9c0e-4b14-8716-121d103416e0" />
-<img width="1304" height="692" alt="Image" src="https://github.com/user-attachments/assets/9008d8d7-b8b7-49bd-b003-700aabec320c" />
-<img width="1304" height="692" alt="Image" src="https://github.com/user-attachments/assets/3e36e913-459b-481e-86f1-e3d739031ca9" />
-<img width="1304" height="692" alt="Image" src="https://github.com/user-attachments/assets/966c2ed5-8880-4373-8217-34d1d4bc3f08" />
-<img width="1304" height="692" alt="Image" src="https://github.com/user-attachments/assets/a3612ce8-bc72-42c8-8411-36e1b8a6ae96" />
-
-### Key Findings
-
-Several pathways were significantly enriched under hypoxic conditions:
-
-- **HYPOXIA** – confirms activation of HIF1α-related transcriptional programs  
-- **GLYCOLYSIS** – supports metabolic reprogramming toward glycolysis (Warburg effect)  
-- **MTORC1 SIGNALING** – links hypoxia to cellular growth and metabolic regulation  
-- **EPITHELIAL MESENCHYMAL TRANSITION (EMT)** – suggests microenvironment and cellular remodeling  
-- **TNFA SIGNALING VIA NFKB** – indicates inflammatory and stress-response signaling  
-- **UV RESPONSE DN** – associated with cellular stress and DNA damage response pathways  
-
-### Consistency with Differential Expression Analysis
-
-The GSEA results align with observations from the differential expression analyses:
-
-- Upregulation of **PFKFB4, PDK1, and LDHA** in the volcano plot corresponds with enrichment of the **GLYCOLYSIS** pathway.  
-- Increased expression of **CA9, BNIP3, and P4HA1** aligns with enrichment of the **HYPOXIA** pathway.  
-- Coordinated upregulation of hypoxia-responsive genes in the heatmap further supports pathway-level enrichment observed in GSEA.
-
-### Conclusion
-
-GSEA highlights a **coordinated transcriptional response to hypoxia** involving metabolic reprogramming, activation of canonical HIF1α pathways, and cellular stress adaptation. These pathway-level results complement the differential expression analysis and strengthen the overall interpretation of the dataset.
-
-
-#### Waterfall Plot
-<img width="1304" height="692" alt="Image" src="https://github.com/user-attachments/assets/dc162d8c-ccc8-41ae-87b9-9d1a8b437922" />
-
-
-<img width="1304" height="692" alt="Image" src="https://github.com/user-attachments/assets/e2c7d848-f748-408c-a8ec-389297e4f94d" />
-
-## 📊 GSEA Waterfall Plots
-
-### Key Observations
-
-The waterfall plots display the **Normalized Enrichment Score (NES)** for Hallmark pathways under hypoxic conditions.
-
-- **Positive NES** → Pathway enriched in **Hypoxia**
-- **Negative NES** → Pathway enriched in **Normoxia**
-
-### Pathways Enriched in Hypoxia
-
-Several pathways show positive enrichment scores, indicating activation under hypoxic conditions:
-
-- **HYPOXIA (NES ≈ +1.8)** – Confirms activation of HIF1α-regulated transcriptional programs.
-- **GLYCOLYSIS (NES ≈ +1.6)** – Supports metabolic reprogramming toward glycolysis (Warburg effect).
-- **MTORC1 SIGNALING (NES ≈ +1.4)** – Suggests regulation of cellular growth and metabolism during hypoxic stress.
-- **EPITHELIAL MESENCHYMAL TRANSITION (NES ≈ +1.2)** – Indicates cellular remodeling and microenvironment adaptation.
-- **UV RESPONSE DN (NES ≈ +1.0)** – Reflects cellular stress response pathways.
-- **TNFA SIGNALING VIA NFKB (NES ≈ +0.8)** – Suggests activation of inflammatory and stress-response signaling.
-
-### Pathways Enriched in Normoxia
-
-Some pathways show negative enrichment scores, indicating higher activity under normoxic conditions:
-
-- **INTERFERON GAMMA RESPONSE (NES ≈ −0.8)** – Immune signaling pathways more active under normal oxygen levels.
-- **INTERFERON ALPHA RESPONSE (NES ≈ −0.7)** – Reduced activity under hypoxic stress.
-- **MYC TARGETS V2 (NES ≈ −0.6)** – Downregulation of proliferation-related genes in hypoxia.
-
-### Consistency with Differential Expression Analysis
-
-The GSEA results are consistent with observations from the differential expression analyses:
-
-- Upregulation of **PFKFB4, PDK1, and LDHA** corresponds with enrichment of the **GLYCOLYSIS** pathway.
-- Increased expression of **CA9, BNIP3, and P4HA1** aligns with enrichment of the **HYPOXIA** pathway.
-- Coordinated upregulation of hypoxia-responsive genes in the heatmap further supports the pathway-level enrichment observed in GSEA.
-
-### Conclusion
-
-The waterfall plots indicate that hypoxia induces a **coordinated transcriptional response** involving metabolic reprogramming, activation of canonical hypoxia pathways, and cellular stress adaptation. In contrast, pathways related to immune signaling and proliferation show reduced activity under hypoxic conditions. These pathway-level results further support the coordinated transcriptional response observed under hypoxia.
----
-
-## 🛠️ Tools and Software
-
-The following tools were used in this analysis pipeline:
-
-- **SRA Toolkit** – downloading sequencing data
-- **FastQC** – quality control of sequencing reads
-- **MultiQC** – aggregation of QC reports
-- **Trimmomatic** – read trimming
-- **R / DESeq2** – differential expression analysis
-- **clusterProfiler** – pathway enrichment analysis
-- **ggplot2 , pheatmap** – data visualization
-
-## 🔬 Comparison with Guo et al. (2019)
-
-To assess the validity of our findings, we compared our results with the published study by Guo et al. (2019), which characterized the hypoxic response in prostate cancer cells.
-
-### Key Findings
-
-Several major observations reported in the original study were successfully reproduced in this analysis.
-
-**Hypoxia induces a strong transcriptional response**  
-A total of **911 differentially expressed genes (DEGs)** were identified (padj < 0.05, log2FC > 1), indicating a substantial transcriptional shift under hypoxic conditions.
-
-**Classic hypoxia markers are upregulated**  
-Well-established HIF1α target genes including **VEGFA, CA9, PDK1, LDHA, and PGK1** were significantly upregulated in the differential expression analysis, confirming activation of canonical hypoxia pathways.
-
-**Glycolysis pathway activation**  
-The **GLYCOLYSIS** hallmark pathway was significantly enriched in GSEA (NES ≈ +1.6), supporting the metabolic shift toward glycolysis under hypoxic stress.
-
-**mTORC1 signaling activation**  
-The **MTORC1 SIGNALING** pathway showed positive enrichment (NES ≈ +1.4), indicating altered growth and metabolic regulation in response to hypoxia.
-
-**Epithelial–Mesenchymal Transition (EMT)**  
-The **EMT** pathway was also enriched (NES ≈ +1.2), suggesting cellular remodeling and microenvironmental adaptation.
-
-### Androgen Receptor Signaling – A Closer Look
-
-The original study reported that hypoxia suppresses androgen receptor (AR) signaling in **LNCaP cells**. In our combined analysis (LNCaP + PC3), the **Androgen Response** pathway showed a positive enrichment score but was not statistically significant.
-
-This discrepancy can likely be explained by differences between the cell lines used:
-
-- **LNCaP cells are AR-positive**
-- **PC3 cells are AR-negative**
-
-Combining both cell lines in a single analysis may have diluted AR-specific transcriptional signals. As a result, AR pathway suppression could not be clearly detected in this dataset.
-
-### Overall Interpretation
-
-Overall, this analysis successfully reproduces the **core biological findings** reported by Guo et al.:
-
-- Hypoxia induces a strong transcriptional response  
-- Classical **HIF1α target genes** are strongly upregulated  
-- Key pathways including **glycolysis, mTORC1 signaling, and EMT** are activated under hypoxic conditions  
-
-The difference observed in AR signaling highlights the importance of **cell-type-specific analysis**. A dedicated **LNCaP-only analysis** would likely provide clearer insight into AR pathway suppression under hypoxia.
-
-### Reproducibility Note
-
-All preprocessing and analysis steps—including quality control, trimming, differential expression analysis, and pathway enrichment—were implemented through shell scripts and R code available in the `scripts/` directory, ensuring full **reproducibility and transparency** of the workflow.
-
-## 📌 Project Summary
-
-This project demonstrates a reproducible RNA-seq analysis workflow to investigate transcriptional responses to hypoxia in prostate cancer cell lines.
-
-Key findings include:
-
-- Identification of **911 differentially expressed genes**
-- Activation of canonical **HIF1α hypoxia pathways**
-- Metabolic reprogramming toward **glycolysis**
-- Enrichment of pathways related to **mTORC1 signaling and EMT**
-
-Together, these results highlight a coordinated transcriptional program enabling prostate cancer cells to adapt to low-oxygen conditions.
+Guo H, et al. ONECUT2 is a driver of neuroendocrine prostate cancer. *Nature Communications* 2019;10:278. [doi:10.1038/s41467-018-08133-6](https://doi.org/10.1038/s41467-018-08133-6)
