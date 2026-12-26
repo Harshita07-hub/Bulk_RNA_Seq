@@ -57,7 +57,7 @@ The GRCh38 HISAT2 index was downloaded with `08_download_hisat2_grch38.sh`. The 
 | Setting | Choice | Reason |
 |---|---|---|
 | Combined model | `~ CellLine + Condition` | Estimates the hypoxia effect while adjusting for the large difference between cell lines |
-| Separate models | `~ Condition` in each cell line | Shows responses specific to LNCaP or PC3 |
+| PC3 model | `~ Condition` in PC3 samples only | Shows the hypoxia response within one cell line |
 | Low-count filter | Total count above 10 | Removes genes with too little information |
 | Significance | Adjusted p < 0.05 and \|log2 fold change\| > 1 | Requires statistical support and at least a two-fold change |
 
@@ -126,13 +126,16 @@ A positive normalized enrichment score (NES) means higher expression in hypoxia.
 - **Cell lines:** results from two cell lines may not represent patient tumors.
 - **Different controls:** LNCaP and PC3 used different control treatments, so differences between cell lines are not purely biological.
 
-## Status and next steps
+## Reproducibility note
 
-The current figures were made with an earlier version of the analysis script. The updated `09_deseq2_analysis.R` adds a separate LNCaP model and corrects the gene labels in the heatmap. The next steps are to:
+The results shown here were produced with an earlier version of the analysis script. The original count table is no longer available, so they have not been regenerated with the current version.
 
-- rerun the updated script on the count table and add the heatmap, LNCaP results and result tables
-- add the alignment and counting commands
-- test directly whether the hypoxia response differs between cell lines, using an interaction term
+`09_deseq2_analysis.R` has since been revised: it adds a separate LNCaP model and corrects the gene labels in the heatmap. It was checked with simulated counts, except for the GSEA step. To reproduce the analysis, the count table must be rebuilt from the public data in GSE106305.
+
+## Future work
+
+- Analyse LNCaP separately, to examine the androgen response in AR-positive cells.
+- Test directly whether the hypoxia response differs between cell lines, using an interaction term.
 
 ## Running the analysis
 
