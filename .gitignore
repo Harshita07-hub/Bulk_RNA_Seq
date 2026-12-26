@@ -10,10 +10,3 @@ alignedreads/
 *.fastq
 *.fastq.gz
 fasterq.tmp*
-
-# Trimmed-read QC and R session files
-fastqc_trimmed_results/
-.RData
-.Rhistory
-Rplots.pdf
-__pycache__/

@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # ============================================
-# Script: 05_concatenate_fastq.sh
+# Script: concatenate_fastq.sh
 # Purpose:
 #   - Concatenate multiple SRR FASTQ files
 #     belonging to the same biological sample
