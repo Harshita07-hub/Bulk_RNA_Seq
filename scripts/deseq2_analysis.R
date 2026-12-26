@@ -106,7 +106,8 @@ plotMA(res_hypoxia, main="MA Plot Hypoxia vs Normoxia", alpha=0.05)
 # 7️⃣ Heatmap top 50 DE genes
 ############################################################
 top50_genes <- res_hypoxia_sig %>% arrange(padj) %>% head(50) %>% pull(Gene.name)
-mat <- assay(vsd)[rownames(vsd) %in% res_hypoxia_df$EnsemblID[match(top50_genes, res_hypoxia_df$Gene.name)], ]
+# Rows are taken in the same order as top50_genes, so each name matches its own row
+mat <- assay(vsd)[res_hypoxia_df$EnsemblID[match(top50_genes, res_hypoxia_df$Gene.name)], ]
 rownames(mat) <- top50_genes
 pheatmap(mat, scale="row", clustering_distance_rows="correlation", clustering_distance_cols="correlation",
          clustering_method="complete", show_rownames=TRUE, show_colnames=TRUE, main="Top 50 DE Genes Heatmap")
@@ -114,8 +115,20 @@ pheatmap(mat, scale="row", clustering_distance_rows="correlation", clustering_di
 ############################################################
 # 8️⃣ GSEA Preparation
 ############################################################
-gene_list <- res_hypoxia_df$log2FoldChange
-names(gene_list) <- res_hypoxia_df$Gene.name
+# LNCaP samples only (previously the combined LNCaP + PC3 result was used here)
+counts_LNCaP <- counts_matrix[, colData$CellLine=="LNCAP"]
+colData_LNCaP <- colData[colData$CellLine=="LNCAP", ]
+dds_LNCaP <- DESeqDataSetFromMatrix(countData=counts_LNCaP, colData=colData_LNCaP, design=~Condition)
+dds_LNCaP <- dds_LNCaP[rowSums(counts(dds_LNCaP))>10, ]
+dds_LNCaP <- DESeq(dds_LNCaP)
+res_LNCaP <- results(dds_LNCaP, contrast=c("Condition","Hypoxia","Normoxia"))
+res_LNCaP_df <- as.data.frame(res_LNCaP)
+res_LNCaP_df$EnsemblID <- rownames(res_LNCaP_df)
+res_LNCaP_df$Gene.name <- mapIds(org.Hs.eg.db, keys=res_LNCaP_df$EnsemblID, column="SYMBOL", keytype="ENSEMBL", multiVals="first")
+res_LNCaP_df <- res_LNCaP_df %>% filter(!is.na(Gene.name))
+
+gene_list <- res_LNCaP_df$log2FoldChange
+names(gene_list) <- res_LNCaP_df$Gene.name
 gene_list <- sort(gene_list, decreasing=TRUE)
 hallmark_sets <- msigdbr(species="Homo sapiens", category="H") %>% dplyr::select(gs_name, gene_symbol)
 

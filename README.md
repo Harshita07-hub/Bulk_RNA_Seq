@@ -226,11 +226,13 @@ Overall, the MA plot supports the reliability of the dataset and confirms that d
 ### Heatmap of Top 50 DE Genes
 
 Unsupervised clustering of the 50 most significant differentially expressed genes.
-The heatmap shows clear clustering of samples by oxygen condition.
-Hypoxia samples cluster together and display strong upregulation of multiple hypoxia-responsive genes, including **CA9, BNIP3, PDK1, LDHA, and PGK1**, which are well-known HIF1α targets.
+The heatmap shows clustering of samples by cell line first, and then by oxygen condition.
+Hypoxia samples display strong upregulation of multiple hypoxia-responsive genes, including **CA9, BNIP3, PDK1, LDHA, and PGK1**, which are well-known HIF1α targets.
 
 
 <img width="1019" height="689" alt="Image" src="https://github.com/user-attachments/assets/83d717ca-70b2-4937-af0e-ed6f81a94ed0" />
+
+**Note:** the gene names in this figure are not matched to the correct rows. This is corrected in `scripts/deseq2_analysis.R`, but the figure has not been regenerated.
 
 ## 🧬 Functional Categorization of Differentially Expressed Genes
 
@@ -276,10 +278,10 @@ Gene Set Enrichment Analysis (GSEA) was performed using Hallmark gene sets to id
 
 | Hallmark Pathway | NES | p.adjust |
 |------------------|-----|----------|
-| HALLMARK_HYPOXIA | 2.83 | 0.0012 |
-| HALLMARK_GLYCOLYSIS | 2.51 | 0.0015 |
-| HALLMARK_MTORC1_SIGNALING | 2.20 | 0.0021 |
-| HALLMARK_EPITHELIAL_MESENCHYMAL_TRANSITION | 1.95 | 0.0034 |
+| HALLMARK_HYPOXIA | ≈ 2.8 | < 0.05 |
+| HALLMARK_GLYCOLYSIS | ≈ 2.3 | < 0.05 |
+| HALLMARK_MTORC1_SIGNALING | ≈ 1.7 | < 0.05 |
+| HALLMARK_EPITHELIAL_MESENCHYMAL_TRANSITION | ≈ 1.8 | < 0.05 |
 
 #### Dotplot
 <img width="1304" height="692" alt="Image" src="https://github.com/user-attachments/assets/d98fdc96-9c0e-4b14-8716-121d103416e0" />
@@ -327,24 +329,26 @@ The waterfall plots display the **Normalized Enrichment Score (NES)** for Hallma
 - **Positive NES** → Pathway enriched in **Hypoxia**
 - **Negative NES** → Pathway enriched in **Normoxia**
 
+**Note:** the plot titled LNCaP was generated from the combined analysis (LNCaP + PC3). NES values below are read from this plot. The script now runs LNCaP separately.
+
 ### Pathways Enriched in Hypoxia
 
 Several pathways show positive enrichment scores, indicating activation under hypoxic conditions:
 
-- **HYPOXIA (NES ≈ +1.8)** – Confirms activation of HIF1α-regulated transcriptional programs.
-- **GLYCOLYSIS (NES ≈ +1.6)** – Supports metabolic reprogramming toward glycolysis (Warburg effect).
-- **MTORC1 SIGNALING (NES ≈ +1.4)** – Suggests regulation of cellular growth and metabolism during hypoxic stress.
-- **EPITHELIAL MESENCHYMAL TRANSITION (NES ≈ +1.2)** – Indicates cellular remodeling and microenvironment adaptation.
-- **UV RESPONSE DN (NES ≈ +1.0)** – Reflects cellular stress response pathways.
-- **TNFA SIGNALING VIA NFKB (NES ≈ +0.8)** – Suggests activation of inflammatory and stress-response signaling.
+- **HYPOXIA (NES ≈ +2.8)** – Confirms activation of HIF1α-regulated transcriptional programs.
+- **GLYCOLYSIS (NES ≈ +2.3)** – Supports metabolic reprogramming toward glycolysis (Warburg effect).
+- **MTORC1 SIGNALING (NES ≈ +1.7)** – Suggests regulation of cellular growth and metabolism during hypoxic stress.
+- **EPITHELIAL MESENCHYMAL TRANSITION (NES ≈ +1.8)** – Indicates cellular remodeling and microenvironment adaptation.
+- **UV RESPONSE DN (NES ≈ +1.9)** – Reflects cellular stress response pathways.
+- **TNFA SIGNALING VIA NFKB (NES ≈ +1.5)** – Suggests activation of inflammatory and stress-response signaling.
 
 ### Pathways Enriched in Normoxia
 
 Some pathways show negative enrichment scores, indicating higher activity under normoxic conditions:
 
-- **INTERFERON GAMMA RESPONSE (NES ≈ −0.8)** – Immune signaling pathways more active under normal oxygen levels.
-- **INTERFERON ALPHA RESPONSE (NES ≈ −0.7)** – Reduced activity under hypoxic stress.
-- **MYC TARGETS V2 (NES ≈ −0.6)** – Downregulation of proliferation-related genes in hypoxia.
+- **INTERFERON GAMMA RESPONSE (NES ≈ −2.0)** – Immune signaling pathways more active under normal oxygen levels.
+- **INTERFERON ALPHA RESPONSE (NES ≈ −2.3)** – Reduced activity under hypoxic stress.
+- **MYC TARGETS V2 (NES ≈ −1.8)** – Downregulation of proliferation-related genes in hypoxia.
 
 ### Consistency with Differential Expression Analysis
 
@@ -386,17 +390,17 @@ A total of **911 differentially expressed genes (DEGs)** were identified (padj <
 Well-established HIF1α target genes including **VEGFA, CA9, PDK1, LDHA, and PGK1** were significantly upregulated in the differential expression analysis, confirming activation of canonical hypoxia pathways.
 
 **Glycolysis pathway activation**  
-The **GLYCOLYSIS** hallmark pathway was significantly enriched in GSEA (NES ≈ +1.6), supporting the metabolic shift toward glycolysis under hypoxic stress.
+The **GLYCOLYSIS** hallmark pathway was significantly enriched in GSEA (NES ≈ +2.3), supporting the metabolic shift toward glycolysis under hypoxic stress.
 
 **mTORC1 signaling activation**  
-The **MTORC1 SIGNALING** pathway showed positive enrichment (NES ≈ +1.4), indicating altered growth and metabolic regulation in response to hypoxia.
+The **MTORC1 SIGNALING** pathway showed positive enrichment (NES ≈ +1.7), indicating altered growth and metabolic regulation in response to hypoxia.
 
 **Epithelial–Mesenchymal Transition (EMT)**  
-The **EMT** pathway was also enriched (NES ≈ +1.2), suggesting cellular remodeling and microenvironmental adaptation.
+The **EMT** pathway was also enriched (NES ≈ +1.8), suggesting cellular remodeling and microenvironmental adaptation.
 
 ### Androgen Receptor Signaling – A Closer Look
 
-The original study reported that hypoxia suppresses androgen receptor (AR) signaling in **LNCaP cells**. In our combined analysis (LNCaP + PC3), the **Androgen Response** pathway showed a positive enrichment score but was not statistically significant.
+The original study reported that ONECUT2 together with hypoxia suppresses androgen receptor (AR) signaling. In our combined analysis (LNCaP + PC3), the **Androgen Response** pathway showed a significant positive enrichment score (NES ≈ +1.7).
 
 This discrepancy can likely be explained by differences between the cell lines used:
 
@@ -417,7 +421,7 @@ The difference observed in AR signaling highlights the importance of **cell-type
 
 ### Reproducibility Note
 
-All preprocessing and analysis steps—including quality control, trimming, differential expression analysis, and pathway enrichment—were implemented through shell scripts and R code available in the `scripts/` directory, ensuring full **reproducibility and transparency** of the workflow.
+All preprocessing and analysis steps—including quality control, trimming, differential expression analysis, and pathway enrichment—were implemented through shell scripts and R code available in the `scripts/` directory, supporting **reproducibility and transparency** of the workflow. The alignment and quantification commands and the count table are not included.
 
 ## 📌 Project Summary
 
